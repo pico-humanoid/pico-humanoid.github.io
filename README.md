@@ -21,7 +21,7 @@ npm run verify
 npm run preview
 ```
 
-`dist/` 是可部署的静态产物。`verify` 检查生成页面、内部链接、章节锚点、图片和站点地图。需要预览本地已提交的 `pico-packages` 文档时，可在运行开发服务器前使用 `npm run docs:sync -- --git-dir ../pico-packages/.git`。
+`dist/` 是可部署的静态产物。`verify` 检查生成页面、内部链接、章节锚点、图片和站点地图。需要预览本地已提交的文档时，可先运行 `npm run docs:sync -- --git-dir ../pico-packages/.git`。该命令也会读取同级目录中已有的硬件和固件仓库，缺少的仓库仍从 GitHub 获取。
 
 ## 初版范围
 
@@ -32,9 +32,11 @@ npm run preview
 - 关于我们：实验室外链、开发/贡献团队占位页。
 - 搜索和语言入口点击显示建设中提示；日夜切换可用并记住选择。
 
-页面与导航内容在 `src/data/site.ts` 中集中维护。首页为 `src/pages/index.astro`，通用内容页共用 `src/pages/[...slug].astro`，软件文档位于 `src/pages/platform/software/`。
+页面与导航内容在 `src/data/site.ts` 中集中维护。通用内容页共用 `src/pages/[...slug].astro`，平台技术文档共用 `src/pages/platform/[...document].astro`。
 
 软件文档维护在 [pico-packages](https://github.com/pico-humanoid/pico-packages) 的 `main` 分支。`npm run docs:sync` 获取同一个提交中的根 `README.md` 和 `pico_py/`、`pico_ws/`、`pico_tools/` 下的 Markdown。缓存位于忽略提交的 `.cache/`，由 Astro 读取并构建软件首页、项目页和章节链接。
+
+机械、电气和固件文档分别来自 [pico-mechanism](https://github.com/pico-humanoid/pico-mechanism)、[pico-electronics](https://github.com/pico-humanoid/pico-electronics) 和 [pico-firmware](https://github.com/pico-humanoid/pico-firmware) 的 `main` 分支。只导入各仓库根目录的 `docs/` 下的 Markdown，目录不存在或没有 Markdown 时显示「暂无文档」。如果有 `docs/README.md`，它是文档入口，否则以导航中的第一篇为入口。
 
 Logo 位于 `public/assets/PICO.png`，来自组织 `.github/profile/assets/PICO.png`。网站独立保存该资源；后续品牌更新时同步替换。图片用于首屏、导航、站点图标和社交分享。
 

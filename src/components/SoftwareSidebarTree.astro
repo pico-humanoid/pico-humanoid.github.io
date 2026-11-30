@@ -1,26 +1,27 @@
 ---
 import { flattenTree, type SoftwareNode } from '../software/navigation';
-import { softwareUrl } from '../software/paths';
+import { documentUrl, type DocSection } from '../data/docs';
 
 interface Props {
   node: SoftwareNode;
   current: string;
+  section: DocSection;
 }
 
-const { node, current } = Astro.props;
+const { node, current, section } = Astro.props;
 const documents = flattenTree(node);
 const activeBranch = node.children.length > 0 && documents.includes(current);
 const isCurrent = node.document === current;
 ---
 <li>
   <a
-    href={softwareUrl(documents[0])}
+    href={documentUrl(section, documents[0])}
     class:list={{ 'software-active-branch': activeBranch }}
     aria-current={isCurrent ? 'page' : undefined}
   >{node.name.replace(/\.md$/i, '')}</a>
   {activeBranch && (
     <ul>
-      {node.children.map(child => <Astro.self node={child} {current} />)}
+      {node.children.map(child => <Astro.self node={child} {current} {section} />)}
     </ul>
   )}
 </li>

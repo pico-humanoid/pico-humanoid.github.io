@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { decodeHTMLAttribute } from 'entities';
-import { snapshotFile, softwareUrl } from '../src/software/paths.ts';
+import { docSources, documentUrl, snapshotFile } from '../src/data/docs.ts';
 
 const root = resolve('dist');
 assert.ok(existsSync(root), 'Run npm run build before verifying the output.');
-const { documents } = JSON.parse(readFileSync(snapshotFile, 'utf8'));
+const snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8'));
 const websitePaths = ['/', '/guides/', '/platform/mechanism/', '/platform/electronics/', '/platform/firmware/', '/research/publications/', '/about/team/'];
-const contentPaths = websitePaths.concat(documents.map(({ path }) => softwareUrl(path)));
+const contentPaths = websitePaths.concat(docSources.flatMap(({ section }) =>
+  snapshot[section].documents.map(({ path }) => documentUrl(section, path))));
 const expected = ['404.html', ...contentPaths.map(path => `${decodeURIComponent(path.slice(1))}index.html`)];
 expected.forEach(file => assert.ok(existsSync(join(root, file)), `Missing page: ${file}`));
 

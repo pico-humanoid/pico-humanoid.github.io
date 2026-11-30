@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { branch, encodePath, isSoftwareDocument, projects, repository, snapshotFile } from '../src/software/paths.ts';
+import { docSources, isSourceDocument, platformDocsDirectory, requiredSoftwareDocs, snapshotFile } from '../src/data/docs.ts';
+import { encodePath } from '../src/software/paths.ts';
 
 const args = process.argv.slice(2);
 if (args.length && (args.length !== 2 || args[0] !== '--git-dir')) {
   throw new Error('Usage: npm run docs:sync -- [--git-dir <pico-packages .git directory>]');
 }
-
-const required = ['README.md', ...projects.map(project => `${project.directory}/README.md`)];
 
 async function download(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
@@ -17,17 +17,25 @@ async function download(url) {
   return response;
 }
 
-async function readRemote() {
+async function readRemote({ repository, branch, section }) {
   const api = `https://api.github.com/repos/${repository}`;
   const { commit } = await (await download(`${api}/branches/${branch}`)).json();
   const revision = commit.sha;
-  const { tree, truncated } = await (await download(
-    `${api}/git/trees/${commit.commit.tree.sha}?recursive=1`,
-  )).json();
-  if (truncated) throw new Error(`GitHub returned an incomplete file tree for ${revision}.`);
+  let treeSha = commit.commit.tree.sha;
+  let prefix = '';
+  if (section !== 'software') {
+    const { tree, truncated } = await (await download(`${api}/git/trees/${treeSha}`)).json();
+    if (truncated) throw new Error(`GitHub returned an incomplete root tree for ${repository}@${revision}.`);
+    const directory = tree.find(entry => entry.path === platformDocsDirectory && entry.type === 'tree');
+    if (!directory) return { revision, documents: [] };
+    treeSha = directory.sha;
+    prefix = `${platformDocsDirectory}/`;
+  }
+  const { tree, truncated } = await (await download(`${api}/git/trees/${treeSha}?recursive=1`)).json();
+  if (truncated) throw new Error(`GitHub returned an incomplete file tree for ${repository}@${revision}.`);
 
-  const paths = tree.filter(entry => entry.type === 'blob' &&
-    entry.mode.startsWith('100') && isSoftwareDocument(entry.path)).map(entry => entry.path);
+  const paths = tree.filter(entry => entry.type === 'blob' && entry.mode.startsWith('100'))
+    .map(entry => prefix + entry.path).filter(path => isSourceDocument(section, path));
   return { revision, documents: await Promise.all(paths.map(async path => ({
     path,
     markdown: await (await download(
@@ -36,7 +44,7 @@ async function readRemote() {
   }))) };
 }
 
-function readLocal(gitDir) {
+function readLocal(gitDir, section) {
   const git = (...args) => execFileSync('git', [`--git-dir=${resolve(gitDir)}`, ...args], {
     encoding: 'utf8',
     maxBuffer: 8 * 1024 * 1024,
@@ -45,14 +53,24 @@ function readLocal(gitDir) {
   const paths = git('ls-tree', '-r', '-z', revision).split('\0')
     .filter(entry => entry.startsWith('100'))
     .map(entry => entry.slice(entry.indexOf('\t') + 1))
-    .filter(isSoftwareDocument);
+    .filter(path => isSourceDocument(section, path));
   return { revision, documents: paths.map(path => ({ path, markdown: git('show', `${revision}:${path}`) })) };
 }
 
-const snapshot = args.length ? readLocal(args[1]) : await readRemote();
-for (const path of required) {
-  if (!snapshot.documents.some(document => document.path === path)) {
-    throw new Error(`The source commit ${snapshot.revision} is missing ${path}.`);
+const sources = await Promise.all(docSources.map(async source => {
+  const gitDir = args.length && (source.section === 'software'
+    ? resolve(args[1])
+    : resolve(args[1], '..', '..', source.repository.split('/')[1], '.git'));
+  const snapshot = gitDir && (source.section === 'software' || existsSync(gitDir))
+    ? readLocal(gitDir, source.section)
+    : await readRemote(source);
+  console.log(`Imported ${snapshot.documents.length} documents from ${source.repository}@${snapshot.revision}.`);
+  return [source.section, snapshot];
+}));
+const snapshot = Object.fromEntries(sources);
+for (const path of requiredSoftwareDocs) {
+  if (!snapshot.software.documents.some(document => document.path === path)) {
+    throw new Error(`The source commit ${snapshot.software.revision} is missing ${path}.`);
   }
 }
 const output = resolve(snapshotFile);
@@ -64,4 +82,3 @@ try {
 } finally {
   await rm(temporary, { force: true });
 }
-console.log(`Imported ${snapshot.documents.length} documents from ${repository}@${snapshot.revision}.`);

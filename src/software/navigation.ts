@@ -25,27 +25,33 @@ function promoteDocsContents(node: SoftwareNode): SoftwareNode {
   return { ...node, children };
 }
 
-export function projectTrees(paths: string[], { promoteDocs = false } = {}) {
-  return projects.map(project => {
-    const tree: SoftwareNode = { name: project.directory, children: [] };
-    for (const path of paths.filter(path => path.startsWith(`${project.directory}/`))) {
-      const segments = path.split('/').slice(1);
-      if (segments.at(-1)?.toLowerCase() === 'readme.md') segments.pop();
-      let node = tree;
-      for (const name of segments) {
-        let child = node.children.find(entry => entry.name === name);
-        if (!child) {
-          child = { name, children: [] };
-          node.children.push(child);
-        }
-        node = child;
+export function documentTree(directory: string, paths: string[], { promoteDocs = false } = {}) {
+  const tree: SoftwareNode = { name: directory, children: [] };
+  for (const path of paths.filter(path => path.startsWith(`${directory}/`))) {
+    const segments = path.split('/').slice(1);
+    if (segments.at(-1)?.toLowerCase() === 'readme.md') segments.pop();
+    let node = tree;
+    for (const name of segments) {
+      let child = node.children.find(entry => entry.name === name);
+      if (!child) {
+        child = { name, children: [] };
+        node.children.push(child);
       }
-      node.document = path;
+      node = child;
     }
-    const navigation = promoteDocs ? promoteDocsContents(tree) : tree;
-    sortTree(navigation);
-    return { ...project, tree: navigation, href: softwareUrl(`${project.directory}/README.md`) };
-  });
+    node.document = path;
+  }
+  const navigation = promoteDocs ? promoteDocsContents(tree) : tree;
+  sortTree(navigation);
+  return navigation;
+}
+
+export function projectTrees(paths: string[], options?: { promoteDocs?: boolean }) {
+  return projects.map(project => ({
+    ...project,
+    tree: documentTree(project.directory, paths, options),
+    href: softwareUrl(`${project.directory}/README.md`),
+  }));
 }
 
 export function flattenTree(node: SoftwareNode): string[] {

@@ -8,10 +8,10 @@ import { projectTrees } from '../../../software/navigation';
 import { repository } from '../../../software/paths';
 import '../../../styles/software.css';
 
-const entry = await getEntry('software', 'README.md');
+const entry = await getEntry('documents', 'software/README.md');
 if (!entry) throw new Error('The software documentation has no root README.');
 const { title, html, indexAfter, headings } = entry.data;
-const projects = projectTrees((await getCollection('software')).map(entry => entry.data.path));
+const projects = projectTrees((await getCollection('documents', entry => entry.data.section === 'software')).map(entry => entry.data.path));
 ---
 <BaseLayout title="软件设计" description="PICO-Humanoid 软件文档，包括 Python SDK、ROS 2 工作空间和辅助工具。">
   <article class="software-landing container" data-software-reader>

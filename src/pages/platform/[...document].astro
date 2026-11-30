@@ -1,0 +1,127 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
+import SoftwareCodeCopy from '../../components/SoftwareCodeCopy.astro';
+import SoftwareSidebarTree from '../../components/SoftwareSidebarTree.astro';
+import { platformDocsDirectory, platformDocSources } from '../../data/docs';
+import { platform } from '../../data/site';
+import { documentTree, flattenTree, projectTrees, type SoftwareNode } from '../../software/navigation';
+import { encodePath, softwareHome } from '../../software/paths';
+import '../../styles/software.css';
+
+type Document = CollectionEntry<'documents'>['data'];
+
+export async function getStaticPaths() {
+  const documents = (await getCollection('documents')).map(entry => entry.data);
+  const software = documents.filter(document => document.section === 'software');
+  const softwareProjects = projectTrees(software.map(document => document.path), { promoteDocs: true })
+    .map(project => ({
+      ...project,
+      overview: softwareHome,
+      documents: software,
+    }));
+  const hardwareProjects = platformDocSources.map(({ section }) => {
+    const overview = `/platform/${section}/`;
+    const project = platform.find(item => item.href === overview)!;
+    const entries = documents.filter(document => document.section === section);
+    const tree = documentTree(platformDocsDirectory, entries.map(document => document.path), { promoteDocs: true });
+    return { ...project, tree, overview, documents: entries };
+  });
+
+  return [...softwareProjects, ...hardwareProjects].flatMap(project => {
+    const byPath = new Map(project.documents.map(document => [document.path, document]));
+    const sequence = flattenTree(project.tree);
+    const titleCounts = new Map<string, number>();
+    for (const path of sequence) {
+      const { title } = byPath.get(path)!;
+      titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+    }
+    function sibling(path: string | undefined) {
+      const document = path && byPath.get(path);
+      return document ? { title: document.title, href: document.href } : undefined;
+    }
+    const home = project.tree.document ? byPath.get(project.tree.document)?.href : undefined;
+    return sequence.map((path, index) => {
+      const document = byPath.get(path)!;
+      const context = (titleCounts.get(document.title) ?? 0) > 1 ? ` · ${path}` : '';
+      return {
+        params: { document: decodeURIComponent(document.href.slice('/platform/'.length, -1)) },
+        props: {
+          document,
+          browserTitle: `${document.title} · ${project.title}${context}`,
+          project: { title: project.title, home, overview: project.overview, tree: project.tree },
+          previous: sibling(sequence[index - 1]),
+          next: sibling(sequence[index + 1]),
+        },
+      };
+    });
+  });
+}
+
+interface Props {
+  document: Document;
+  browserTitle: string;
+  project: { title: string; home?: string; overview: string; tree: SoftwareNode };
+  previous?: { title: string; href: string };
+  next?: { title: string; href: string };
+}
+
+const { document, browserTitle, project, previous, next } = Astro.props;
+const { path, revision, title, html, hasTitle, section, repository } = document;
+const toc = document.headings.filter(heading => heading.depth === 2 || heading.depth === 3);
+const onProjectHome = project.tree.document === path;
+const isSoftware = section === 'software';
+const source = `https://github.com/${repository}/blob/${revision}/${encodePath(path)}`;
+---
+<BaseLayout title={browserTitle}>
+  <div class="software-progress" data-reading-progress aria-hidden="true" hidden><span></span></div>
+  <div class:list={['software-reading', { 'software-reading-no-toc': !toc.length }]} data-software-reader>
+    <aside class="software-sidebar">
+      <details class="software-panel" data-software-panel open>
+        <summary><Icon name="chevron-down" />文档导航</summary>
+        <nav aria-label="文档导航">
+          <a class="software-back" href={project.overview}><Icon name="arrow-left" />{isSoftware ? '全部软件文档' : `返回${project.title}`}</a>
+          {project.home
+            ? <a class="software-project-home" href={project.home} aria-current={onProjectHome ? 'page' : undefined}>{project.title}</a>
+            : <p class="software-project-home">{project.title}</p>}
+          <ul class="software-tree">
+            {project.tree.children.map(node => <SoftwareSidebarTree {node} current={path} {section} />)}
+          </ul>
+        </nav>
+      </details>
+    </aside>
+    {toc.length > 0 && (
+      <aside class="software-toc">
+        <details class="software-panel" data-software-panel open>
+          <summary><Icon name="chevron-down" />本页目录</summary>
+          <nav aria-label="本页目录" data-software-toc>
+            <h2>本页目录</h2>
+            <ul>
+              {toc.map(({ depth, slug, text }) => <li class:list={{ 'toc-level-three': depth === 3 }}><a href={`#${slug}`}>{text}</a></li>)}
+            </ul>
+          </nav>
+        </details>
+      </aside>
+    )}
+    <article class="software-document" data-reading-article>
+      <nav class="breadcrumbs software-breadcrumbs" aria-label="面包屑">
+        <a href={project.overview}>{isSoftware ? '软件设计' : project.title}</a><span aria-hidden="true">/</span>
+        {isSoftware && !onProjectHome && <><a href={project.home}>{project.title}</a><span aria-hidden="true">/</span></>}
+        <span aria-current="page">{isSoftware && onProjectHome ? project.title : title}</span>
+      </nav>
+      <div class="software-prose">
+        {!hasTitle && <h1>{title}</h1>}
+        <Fragment set:html={html} />
+      </div>
+      <a class="software-source" href={source}><Icon name="github" />在 GitHub 查看源文档<Icon name="arrow-up-right" /></a>
+      {(previous || next) && (
+        <nav class="software-pagination" aria-label="相邻文档">
+          {previous && <a rel="prev" href={previous.href}><span><Icon name="arrow-left" />上一篇</span><strong>{previous.title}</strong></a>}
+          {next && <a rel="next" href={next.href}><span>下一篇<Icon name="arrow-right" /></span><strong>{next.title}</strong></a>}
+        </nav>
+      )}
+    </article>
+  </div>
+  <SoftwareCodeCopy />
+</BaseLayout>

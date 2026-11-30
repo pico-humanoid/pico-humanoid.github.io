@@ -4,13 +4,15 @@ import type { Loader } from 'astro/loaders';
 import { decodeHTMLAttribute, escapeAttribute } from 'entities';
 import { ELEMENT_NODE, parse, renderSync, walkSync, type DocumentNode, type Node } from 'ultrahtml';
 import sanitize from 'ultrahtml/transformers/sanitize';
-import { encodePath, isSoftwareDocument, projects, repository, snapshotFile, softwareUrl, type SoftwareSnapshot } from './paths';
+import { docSources, documentUrl, isSourceDocument, snapshotFile, type DocSource, type SiteDocumentSnapshot } from '../data/docs';
+import { encodePath, projects } from './paths';
 
 const sanitizeDocument = sanitize({
   dropElements: ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'form', 'input', 'svg'],
 });
 
-function resolveReference(value: string, source: string, revision: string, routes: Map<string, string>, image: boolean) {
+function resolveReference(value: string, source: string, configuration: DocSource, revision: string, routes: Map<string, string>, image: boolean) {
+  const { section, repository } = configuration;
   const reference = value.trim();
   if (reference.startsWith('#') || /^[a-z][a-z\d+.-]*:/i.test(reference) || reference.startsWith('//')) {
     const protocol = URL.canParse(reference) ? new URL(reference).protocol : '';
@@ -20,8 +22,8 @@ function resolveReference(value: string, source: string, revision: string, route
   const path = decodeURIComponent(url.pathname.slice(1));
   const page = routes.get(path) ?? routes.get(posix.join(path, 'README.md'));
   if (page && !image) return page + url.search + url.hash;
-  if (!image && isSoftwareDocument(path)) {
-    throw new Error(`${source} links to missing software document ${path}.`);
+  if (!image && isSourceDocument(section, path)) {
+    throw new Error(`${repository}:${source} links to missing document ${path}.`);
   }
   const root = image
     ? `https://raw.githubusercontent.com/${repository}/${revision}/`
@@ -29,8 +31,8 @@ function resolveReference(value: string, source: string, revision: string, route
   return root + url.pathname.slice(1) + url.search + url.hash;
 }
 
-export const softwareLoader: Loader = {
-  name: 'pico-packages-markdown',
+export const repositoryDocsLoader: Loader = {
+  name: 'pico-repository-markdown',
   async load({ config, store, logger, parseData, renderMarkdown }) {
     const file = new URL(snapshotFile, config.root);
     let raw: string;
@@ -39,20 +41,25 @@ export const softwareLoader: Loader = {
     } catch (cause) {
       throw new Error('Run npm run docs:sync before building or starting the website.', { cause });
     }
-    const { revision, documents }: SoftwareSnapshot = JSON.parse(raw);
-    const routes = new Map(documents.map(({ path }) => [path, softwareUrl(path)]));
-    if (new Set(routes.values()).size !== documents.length) {
-      throw new Error('Two Markdown documents resolve to the same software URL.');
-    }
+    const snapshot: SiteDocumentSnapshot = JSON.parse(raw);
+    const entries = docSources.flatMap(source => {
+      const { revision, documents } = snapshot[source.section];
+      const routes = new Map(documents.map(({ path }) => [path, documentUrl(source.section, path)]));
+      if (new Set(routes.values()).size !== documents.length) {
+        throw new Error(`Two Markdown documents from ${source.repository} resolve to the same URL.`);
+      }
+      return documents.map(document => ({ source, revision, routes, ...document }));
+    });
 
     store.clear();
-    for (const { path, markdown } of documents) {
+    for (const { source, path, markdown, revision, routes } of entries) {
+      const { section, repository } = source;
       const result = await renderMarkdown(markdown);
       const headings = result.metadata?.headings ?? [];
       const firstTitle = headings.find(heading => heading.depth === 1);
-      const project = projects.find(({ directory }) => path.startsWith(`${directory}/`));
-      const title = firstTitle?.text ?? (path === `${project?.directory}/README.md`
-        ? project?.title : posix.basename(path, '.md')) ?? '软件设计';
+      const project = section === 'software' && projects.find(({ directory }) => path.startsWith(`${directory}/`));
+      const title = firstTitle?.text ?? (project && path === `${project.directory}/README.md`
+        ? project.title : posix.basename(path).replace(/\.md$/i, ''));
       const doc: DocumentNode & { children: Node[] } = parse(result.html);
 
       walkSync(doc, node => {
@@ -72,7 +79,7 @@ export const softwareLoader: Loader = {
         }
         const attribute = node.name === 'a' ? 'href' : node.name === 'img' ? 'src' : undefined;
         if (attribute && attrs[attribute]) {
-          const url = resolveReference(decodeHTMLAttribute(attrs[attribute]), path, revision, routes, node.name === 'img');
+          const url = resolveReference(decodeHTMLAttribute(attrs[attribute]), path, source, revision, routes, node.name === 'img');
           if (url) attrs[attribute] = escapeAttribute(url);
           else delete attrs[attribute];
         }
@@ -81,7 +88,7 @@ export const softwareLoader: Loader = {
 
       let html = renderSync(doc);
       let indexAfter: string | undefined;
-      if (path === 'README.md') {
+      if (section === 'software' && path === 'README.md') {
         const titleIndex = doc.children.findIndex(node => node.type === ELEMENT_NODE && node.name === 'h1');
         if (titleIndex !== -1) doc.children.splice(titleIndex, 1);
         const index = doc.children.findIndex(node => node.type === ELEMENT_NODE && node.attributes.id === '文档关系树');
@@ -95,11 +102,12 @@ export const softwareLoader: Loader = {
         html = renderSync(doc);
       }
 
-      const data = await parseData({ id: path, data: {
-        path, revision, title, html, indexAfter, hasTitle: Boolean(firstTitle), headings,
+      const id = `${section}/${path}`;
+      const data = await parseData({ id, data: {
+        section, repository, path, href: routes.get(path), revision, title, html, indexAfter, hasTitle: Boolean(firstTitle), headings,
       } });
-      store.set({ id: path, data });
+      store.set({ id, data });
     }
-    logger.info(`Rendered ${documents.length} software documents from ${revision.slice(0, 7)}.`);
+    logger.info(`Rendered ${entries.length} documents from ${docSources.length} repositories.`);
   },
 };
