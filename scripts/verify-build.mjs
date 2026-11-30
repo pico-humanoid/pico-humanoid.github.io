@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { decodeHTMLAttribute } from 'entities';
+import { snapshotFile, softwareUrl } from '../src/software/paths.ts';
 
 const root = resolve('dist');
 assert.ok(existsSync(root), 'Run npm run build before verifying the output.');
-const expected = ['index.html', 'guides/index.html', 'platform/mechanism/index.html', 'platform/electronics/index.html', 'platform/firmware/index.html', 'platform/software/index.html', 'research/publications/index.html', 'about/team/index.html', '404.html'];
+const { documents } = JSON.parse(readFileSync(snapshotFile, 'utf8'));
+const websitePaths = ['/', '/guides/', '/platform/mechanism/', '/platform/electronics/', '/platform/firmware/', '/research/publications/', '/about/team/'];
+const contentPaths = websitePaths.concat(documents.map(({ path }) => softwareUrl(path)));
+const expected = ['404.html', ...contentPaths.map(path => `${decodeURIComponent(path.slice(1))}index.html`)];
 expected.forEach(file => assert.ok(existsSync(join(root, file)), `Missing page: ${file}`));
 
 const files = [];
@@ -28,7 +33,7 @@ for (const file of files) {
   titles.add(title);
   assert.match(html, /name="description"/, `Missing description: ${file}`);
   for (const match of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
-    const value = match[1];
+    const value = decodeHTMLAttribute(match[1]);
     assert.ok(value && value !== '#', `Empty destination: ${file}`);
     assert.ok(!value.startsWith('javascript:'), `Invalid destination: ${file}`);
     if (/^(?:https?:|data:|mailto:|tel:|\/\/)/.test(value)) continue;
@@ -38,7 +43,7 @@ for (const file of files) {
     assert.ok(existsSync(target), `Broken local link: ${value} in ${file}`);
     if (url.hash) {
       const targetHtml = readFileSync(target, 'utf8');
-      const ids = [...targetHtml.matchAll(/\bid="([^"]+)"/g)].map(item => item[1]);
+      const ids = [...targetHtml.matchAll(/\bid="([^"]+)"/g)].map(item => decodeHTMLAttribute(item[1]));
       assert.ok(ids.includes(decodeURIComponent(url.hash.slice(1))), `Missing anchor: ${value} in ${file}`);
     }
     references++;
@@ -47,5 +52,6 @@ for (const file of files) {
 assert.ok(existsSync(join(root, 'assets/PICO.png')), 'Missing logo.');
 assert.ok(existsSync(join(root, 'robots.txt')), 'Missing robots.txt.');
 const sitemap = readFileSync(join(root, 'sitemap.xml'), 'utf8');
-assert.equal([...sitemap.matchAll(/<loc>/g)].length, 8, 'Sitemap must contain eight content pages.');
-console.log(`Verified ${files.length} pages, ${references} local links/assets, eight sitemap entries, and the logo.`);
+const sitemapPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
+assert.deepEqual(sitemapPaths.sort(), contentPaths.sort(), 'Sitemap must list every content page once.');
+console.log(`Verified ${files.length} pages, ${references} local links/assets, ${sitemapPaths.length} sitemap entries, and the logo.`);

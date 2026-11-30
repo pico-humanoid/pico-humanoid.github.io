@@ -1,0 +1,92 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Icon from '../../../components/Icon.astro';
+import SoftwareTree from '../../../components/SoftwareTree.astro';
+import { flattenTree, projectTrees, type SoftwareNode } from '../../../software/navigation';
+import { encodePath, repository, softwareHome, softwareSlug, softwareUrl } from '../../../software/paths';
+import '../../../styles/software.css';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('software');
+  const byPath = new Map(entries.map(entry => [entry.data.path, entry.data]));
+  const projects = projectTrees([...byPath.keys()]);
+  return projects.flatMap(project => {
+    const sequence = flattenTree(project.tree);
+    function sibling(path: string | undefined) {
+      const document = path && byPath.get(path);
+      return document ? { title: document.title, href: softwareUrl(document.path) } : undefined;
+    }
+    return sequence.map((path, index) => ({
+      params: { document: softwareSlug(path) },
+      props: {
+        document: byPath.get(path)!,
+        project,
+        previous: sibling(sequence[index - 1]),
+        next: sibling(sequence[index + 1]),
+      },
+    }));
+  });
+}
+
+interface Props {
+  document: CollectionEntry<'software'>['data'];
+  project: { title: string; href: string; tree: SoftwareNode };
+  previous?: { title: string; href: string };
+  next?: { title: string; href: string };
+}
+
+const { document, project, previous, next } = Astro.props;
+const { path, revision, title, html, hasTitle } = document;
+const toc = document.headings.filter(heading => heading.depth === 2 || heading.depth === 3);
+const onProjectHome = project.tree.document === path;
+const source = `https://github.com/${repository}/blob/${revision}/${encodePath(path)}`;
+---
+<BaseLayout title={`${title} · ${project.title}`}>
+  <div class="software-progress" data-reading-progress aria-hidden="true" hidden><span></span></div>
+  <div class:list={['software-reading', { 'software-reading-no-toc': !toc.length }]} data-software-reader>
+    <aside class="software-sidebar">
+      <details class="software-panel" data-software-panel open>
+        <summary><Icon name="chevron-down" />文档导航</summary>
+        <nav aria-label="文档导航">
+          <a class="software-back" href={softwareHome}><Icon name="arrow-left" />全部软件文档</a>
+          <a class="software-project-home" href={project.href} aria-current={onProjectHome ? 'page' : undefined}>{project.title}</a>
+          <ul class="software-tree">
+            {project.tree.children.map(node => <SoftwareTree {node} current={path} />)}
+          </ul>
+        </nav>
+      </details>
+    </aside>
+    {toc.length > 0 && (
+      <aside class="software-toc">
+        <details class="software-panel" data-software-panel open>
+          <summary><Icon name="chevron-down" />本页目录</summary>
+          <nav aria-label="本页目录" data-software-toc>
+            <h2>本页目录</h2>
+            <ul>
+              {toc.map(({ depth, slug, text }) => <li class:list={{ 'toc-level-three': depth === 3 }}><a href={`#${slug}`}>{text}</a></li>)}
+            </ul>
+          </nav>
+        </details>
+      </aside>
+    )}
+    <article class="software-document" data-reading-article>
+      <nav class="breadcrumbs software-breadcrumbs" aria-label="面包屑">
+        <a href={softwareHome}>软件设计</a><span aria-hidden="true">/</span>
+        {onProjectHome ? <span aria-current="page">{project.title}</span> : <><a href={project.href}>{project.title}</a><span aria-hidden="true">/</span><span aria-current="page">{title}</span></>}
+      </nav>
+      <div class="software-prose">
+        {!hasTitle && <h1>{title}</h1>}
+        <Fragment set:html={html} />
+      </div>
+      <a class="software-source" href={source}><Icon name="github" />在 GitHub 查看源文档<Icon name="arrow-up-right" /></a>
+      {(previous || next) && (
+        <nav class="software-pagination" aria-label="相邻文档">
+          {previous && <a rel="prev" href={previous.href}><span><Icon name="arrow-left" />上一篇</span><strong>{previous.title}</strong></a>}
+          {next && <a rel="next" href={next.href}><span>下一篇<Icon name="arrow-right" /></span><strong>{next.title}</strong></a>}
+        </nav>
+      )}
+    </article>
+  </div>
+  <script>import '../../../scripts/software';</script>
+</BaseLayout>

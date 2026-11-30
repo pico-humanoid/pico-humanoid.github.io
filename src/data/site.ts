@@ -47,12 +47,6 @@ export const pages: ContentPage[] = [
     resources: [{ label: 'PICO-Firmware', href: `${site.github}/pico-firmware`, description: '嵌入式固件仓库。' }],
   },
   {
-    path: '/platform/software/', title: '软件设计', section: '平台技术', eyebrow: 'PLATFORM / SOFTWARE',
-    description: '这里将介绍 PICO-Humanoid 的软件与控制系统，以及相关开发与使用资料。',
-    upcoming: ['软件与控制系统概览', '开发与运行说明'],
-    resources: [{ label: 'GitHub 组织', href: site.github, description: '软件资料持续整理中，独立仓库入口将在确认后补充。' }],
-  },
-  {
     path: '/research/publications/', title: '相关论文', section: '研究成果', eyebrow: 'RESEARCH / PUBLICATIONS',
     description: '这里将汇集与 PICO-Humanoid 相关的研究论文及其公开访问入口。',
     upcoming: ['论文目录', '论文链接与相关研究资料'],
@@ -73,17 +67,17 @@ type NavLink = { label: string; href: string; external?: boolean };
 type NavGroup = { label: string; children: NavLink[] };
 export type NavItem = NavLink | NavGroup;
 
-export const navigation: NavItem[] = [
-  { label: 'PICO简介', href: '/' },
-  { label: '使用指南', href: '/guides/' },
-  { label: '平台技术', children: pages.filter(p => p.section === '平台技术').map(p => ({ label: p.title, href: p.path })) },
-  { label: '研究成果', children: [{ label: '相关论文', href: '/research/publications/' }] },
-  { label: '关于我们', children: [{ label: 'PI-Control Lab', href: site.lab, external: true }, { label: '开发/贡献团队', href: '/about/team/' }] },
-];
-
 export const platform = [
   { title: '机械设计', description: '结构与机构设计', href: '/platform/mechanism/', icon: 'cog' },
   { title: '电气设计', description: '电路与电子系统', href: '/platform/electronics/', icon: 'circuit' },
   { title: '固件设计', description: '嵌入式固件', href: '/platform/firmware/', icon: 'cpu' },
   { title: '软件设计', description: '软件与控制系统', href: '/platform/software/', icon: 'code' },
 ] as const;
+
+export const navigation: NavItem[] = [
+  { label: 'PICO简介', href: '/' },
+  { label: '使用指南', href: '/guides/' },
+  { label: '平台技术', children: platform.map(item => ({ label: item.title, href: item.href })) },
+  { label: '研究成果', children: [{ label: '相关论文', href: '/research/publications/' }] },
+  { label: '关于我们', children: [{ label: 'PI-Control Lab', href: site.lab, external: true }, { label: '开发/贡献团队', href: '/about/team/' }] },
+];

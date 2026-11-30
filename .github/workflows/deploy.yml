@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,7 +27,7 @@ jobs:
         with:
           node-version: 24
           package-manager: npm
-          build-cmd: npm run check && npm run build && npm run verify
+          build-cmd: npm run docs:sync && npm run check && npm run build && npm run verify
 
   deploy:
     if: github.event_name != 'pull_request'

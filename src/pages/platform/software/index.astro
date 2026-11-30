@@ -1,0 +1,45 @@
+---
+import { getEntry, getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Icon from '../../../components/Icon.astro';
+import SoftwareTree from '../../../components/SoftwareTree.astro';
+import { projectTrees } from '../../../software/navigation';
+import { repository } from '../../../software/paths';
+import '../../../styles/software.css';
+
+const entry = await getEntry('software', 'README.md');
+if (!entry) throw new Error('The software documentation has no root README.');
+const { title, html, indexAfter, headings } = entry.data;
+const projects = projectTrees((await getCollection('software')).map(entry => entry.data.path));
+---
+<BaseLayout title="软件设计" description="PICO-Humanoid 软件文档，包括 Python SDK、ROS 2 工作空间和辅助工具。">
+  <article class="software-landing container" data-software-reader>
+    <nav class="breadcrumbs software-breadcrumbs" aria-label="面包屑">
+      <a href="/">PICO简介</a><span aria-hidden="true">/</span><span>平台技术</span>
+      <span aria-hidden="true">/</span><span aria-current="page">软件设计</span>
+    </nav>
+    <header class="software-landing-heading">
+      <h1 id={headings.find(heading => heading.depth === 1)?.slug}>{title}</h1>
+      <a class="software-source" href={`https://github.com/${repository}`}><Icon name="github" />源仓库<Icon name="arrow-up-right" /></a>
+    </header>
+    <div class="software-prose" set:html={html} />
+    <nav class="software-projects" aria-label="软件项目">
+      {projects.map(project => (
+        <a class="software-project" href={project.href}>
+          <Icon name={project.icon} class="software-project-icon" />
+          <h2>{project.title}</h2>
+          <p>{project.description}</p>
+          <span>查看文档 <Icon name="arrow-right" /></span>
+        </a>
+      ))}
+    </nav>
+    <section class="software-index software-prose" aria-labelledby="文档关系树">
+      <h2 id="文档关系树">文档关系树</h2>
+      <ul class="software-tree" aria-label="文档关系树">
+        {projects.map(project => <SoftwareTree node={project.tree} expanded />)}
+      </ul>
+    </section>
+    {indexAfter && <div class="software-prose" set:html={indexAfter} />}
+  </article>
+  <script>import '../../../scripts/software';</script>
+</BaseLayout>
