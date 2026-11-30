@@ -2,6 +2,7 @@
 import { getEntry, getCollection } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import Icon from '../../../components/Icon.astro';
+import SoftwareCodeCopy from '../../../components/SoftwareCodeCopy.astro';
 import SoftwareTree from '../../../components/SoftwareTree.astro';
 import { projectTrees } from '../../../software/navigation';
 import { repository } from '../../../software/paths';
@@ -36,10 +37,10 @@ const projects = projectTrees((await getCollection('software')).map(entry => ent
     <section class="software-index software-prose" aria-labelledby="文档关系树">
       <h2 id="文档关系树">文档关系树</h2>
       <ul class="software-tree" aria-label="文档关系树">
-        {projects.map(project => <SoftwareTree node={project.tree} expanded />)}
+        {projects.map(project => <SoftwareTree node={project.tree} />)}
       </ul>
     </section>
     {indexAfter && <div class="software-prose" set:html={indexAfter} />}
   </article>
-  <script>import '../../../scripts/software';</script>
+  <SoftwareCodeCopy />
 </BaseLayout>

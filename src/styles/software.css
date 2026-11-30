@@ -34,6 +34,7 @@
 .software-tree details[open] > summary svg, .software-panel[open] > summary svg { transform: none; }
 .software-tree a:hover, .software-tree summary:hover, .software-back:hover, .software-project-home:hover { background: var(--surface); }
 .software-tree a[aria-current], .software-project-home[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.software-sidebar .software-active-branch { color: var(--accent); font-weight: 600; }
 .software-index .software-tree { max-width: 560px; }
 .software-toc h2 { margin: 6px 0 10px; font-size: 14px; }
 .software-toc a { display: block; border-left: 2px solid var(--border); padding: 4px 0 4px 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }
@@ -53,12 +54,21 @@
 .software-prose li > ul, .software-prose li > ol { margin-block: 5px; }
 .software-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .software-prose .software-tree a { text-decoration: none; }
-.software-prose :not(pre) > code { padding: .12em .32em; border-radius: 4px; background: var(--surface); color: var(--text); font-size: .9em; }
-.software-prose pre { overflow: auto; margin: 0 0 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); font-size: .88em; tab-size: 4; }
+.software-prose code, .software-prose pre { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.software-prose :not(pre) > code { padding: .12em .32em; border-radius: 4px; background: var(--surface); color: var(--text); font-size: .875em; }
+.software-prose pre { overflow: auto; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: .875rem; line-height: 1.6; tab-size: 4; }
+.software-prose pre code { font: inherit; }
+.software-prose .astro-code, .software-prose .astro-code span { color: var(--shiki-light, inherit); }
+[data-theme="dark"] .software-prose .astro-code, [data-theme="dark"] .software-prose .astro-code span { color: var(--shiki-dark, inherit); }
 .software-code { position: relative; margin-bottom: 16px; }
-.software-code pre { margin: 0; padding-top: 45px; }
-.software-copy { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; color: var(--text); background: var(--background); font-size: 12px; }
+.software-code pre { margin: 0; padding-inline-end: 48px; }
+.software-copy { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); background: var(--background); }
 .software-copy:hover { color: var(--accent); border-color: var(--accent); }
+.software-copy svg { width: 16px; height: 16px; }
+.software-copy-success, .software-copy-error, .software-copy[data-state] .software-copy-ready { display: none; }
+.software-copy[data-state="success"] .software-copy-success, .software-copy[data-state="error"] .software-copy-error { display: block; }
+.software-copy[data-state="success"] { color: var(--accent); }
+.software-copy-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .software-prose blockquote { margin: 16px 0; padding: 8px 16px; border-left: 3px solid var(--border); color: var(--muted); }
 .software-prose blockquote > :last-child { margin-bottom: 0; }
 .software-prose table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; margin-bottom: 16px; font-size: .92em; }

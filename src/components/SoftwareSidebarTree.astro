@@ -1,0 +1,26 @@
+---
+import { flattenTree, type SoftwareNode } from '../software/navigation';
+import { softwareUrl } from '../software/paths';
+
+interface Props {
+  node: SoftwareNode;
+  current: string;
+}
+
+const { node, current } = Astro.props;
+const documents = flattenTree(node);
+const activeBranch = node.children.length > 0 && documents.includes(current);
+const isCurrent = node.document === current;
+---
+<li>
+  <a
+    href={softwareUrl(documents[0])}
+    class:list={{ 'software-active-branch': activeBranch }}
+    aria-current={isCurrent ? 'page' : undefined}
+  >{node.name.replace(/\.md$/i, '')}</a>
+  {activeBranch && (
+    <ul>
+      {node.children.map(child => <Astro.self node={child} {current} />)}
+    </ul>
+  )}
+</li>

@@ -1,0 +1,12 @@
+---
+import Icon from './Icon.astro';
+---
+<template data-software-copy-template>
+  <button class="software-copy" type="button" aria-label="复制代码" title="复制代码">
+    <Icon name="copy" class="software-copy-ready" />
+    <Icon name="check" class="software-copy-success" />
+    <Icon name="close" class="software-copy-error" />
+  </button>
+</template>
+<span class="software-copy-announcement" data-software-copy-announcement role="status"></span>
+<script>import '../scripts/software';</script>

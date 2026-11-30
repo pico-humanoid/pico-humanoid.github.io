@@ -15,7 +15,17 @@ function sortTree(node: SoftwareNode) {
   node.children.forEach(sortTree);
 }
 
-export function projectTrees(paths: string[]) {
+function promoteDocsContents(node: SoftwareNode): SoftwareNode {
+  const children = node.children.flatMap(child => {
+    const group = promoteDocsContents(child);
+    if (child.name.toLowerCase() !== 'docs') return [group];
+    if (!group.document) return group.children;
+    return [{ name: 'README.md', document: group.document, children: [] }, ...group.children];
+  });
+  return { ...node, children };
+}
+
+export function projectTrees(paths: string[], { promoteDocs = false } = {}) {
   return projects.map(project => {
     const tree: SoftwareNode = { name: project.directory, children: [] };
     for (const path of paths.filter(path => path.startsWith(`${project.directory}/`))) {
@@ -32,8 +42,9 @@ export function projectTrees(paths: string[]) {
       }
       node.document = path;
     }
-    sortTree(tree);
-    return { ...project, tree, href: softwareUrl(`${project.directory}/README.md`) };
+    const navigation = promoteDocs ? promoteDocsContents(tree) : tree;
+    sortTree(navigation);
+    return { ...project, tree: navigation, href: softwareUrl(`${project.directory}/README.md`) };
   });
 }
 

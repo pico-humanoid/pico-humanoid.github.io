@@ -1,30 +1,33 @@
 export {};
 
 const reader = document.querySelector<HTMLElement>('[data-software-reader]');
+const copyButton = document.querySelector<HTMLTemplateElement>('[data-software-copy-template]')?.content.querySelector('button');
+const copyAnnouncement = document.querySelector<HTMLElement>('[data-software-copy-announcement]');
 
-for (const code of reader?.querySelectorAll<HTMLElement>('.software-prose pre code') ?? []) {
-  const pre = code.closest('pre')!;
-  const wrapper = document.createElement('div');
-  wrapper.className = 'software-code';
-  const button = document.createElement('button');
-  button.className = 'software-copy';
-  button.type = 'button';
-  button.textContent = '复制代码';
-  button.setAttribute('aria-live', 'polite');
-  pre.before(wrapper);
-  wrapper.append(pre, button);
+if (copyButton && copyAnnouncement) {
+  for (const code of reader?.querySelectorAll<HTMLElement>('.software-prose pre code') ?? []) {
+    const pre = code.closest('pre')!;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'software-code';
+    const button = copyButton.cloneNode(true) as HTMLButtonElement;
+    pre.before(wrapper);
+    wrapper.append(pre, button);
 
-  let reset: number | undefined;
-  button.addEventListener('click', async () => {
-    window.clearTimeout(reset);
-    try {
-      await navigator.clipboard.writeText(code.textContent ?? '');
-      button.textContent = '已复制';
-    } catch {
-      button.textContent = '复制失败';
-    }
-    reset = window.setTimeout(() => { button.textContent = '复制代码'; }, 1600);
-  });
+    let reset: number | undefined;
+    button.addEventListener('click', async () => {
+      window.clearTimeout(reset);
+      copyAnnouncement.textContent = '';
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        button.dataset.state = 'success';
+        copyAnnouncement.textContent = '已复制代码';
+      } catch {
+        button.dataset.state = 'error';
+        copyAnnouncement.textContent = '复制失败';
+      }
+      reset = window.setTimeout(() => { delete button.dataset.state; }, 1600);
+    });
+  }
 }
 
 const mobile = matchMedia('(max-width: 1040px)');

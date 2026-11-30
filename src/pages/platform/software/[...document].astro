@@ -2,7 +2,8 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import Icon from '../../../components/Icon.astro';
-import SoftwareTree from '../../../components/SoftwareTree.astro';
+import SoftwareCodeCopy from '../../../components/SoftwareCodeCopy.astro';
+import SoftwareSidebarTree from '../../../components/SoftwareSidebarTree.astro';
 import { flattenTree, projectTrees, type SoftwareNode } from '../../../software/navigation';
 import { encodePath, repository, softwareHome, softwareSlug, softwareUrl } from '../../../software/paths';
 import '../../../styles/software.css';
@@ -10,7 +11,7 @@ import '../../../styles/software.css';
 export async function getStaticPaths() {
   const entries = await getCollection('software');
   const byPath = new Map(entries.map(entry => [entry.data.path, entry.data]));
-  const projects = projectTrees([...byPath.keys()]);
+  const projects = projectTrees([...byPath.keys()], { promoteDocs: true });
   return projects.flatMap(project => {
     const sequence = flattenTree(project.tree);
     function sibling(path: string | undefined) {
@@ -52,7 +53,7 @@ const source = `https://github.com/${repository}/blob/${revision}/${encodePath(p
           <a class="software-back" href={softwareHome}><Icon name="arrow-left" />全部软件文档</a>
           <a class="software-project-home" href={project.href} aria-current={onProjectHome ? 'page' : undefined}>{project.title}</a>
           <ul class="software-tree">
-            {project.tree.children.map(node => <SoftwareTree {node} current={path} />)}
+            {project.tree.children.map(node => <SoftwareSidebarTree {node} current={path} />)}
           </ul>
         </nav>
       </details>
@@ -88,5 +89,5 @@ const source = `https://github.com/${repository}/blob/${revision}/${encodePath(p
       )}
     </article>
   </div>
-  <script>import '../../../scripts/software';</script>
+  <SoftwareCodeCopy />
 </BaseLayout>

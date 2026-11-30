@@ -1,31 +1,27 @@
 ---
 import type { SoftwareNode } from '../software/navigation';
-import { flattenTree } from '../software/navigation';
 import { softwareUrl } from '../software/paths';
 import Icon from './Icon.astro';
 
 interface Props {
   node: SoftwareNode;
-  current?: string;
-  expanded?: boolean;
 }
 
-const { node, current, expanded = false } = Astro.props;
+const { node } = Astro.props;
 const isFolder = node.children.length > 0 || !node.document || !/\.md$/i.test(node.name);
-const isOpen = expanded || (current !== undefined && flattenTree(node).includes(current));
 ---
 <li>
   {isFolder ? (
-    <details open={isOpen}>
+    <details open>
       <summary><Icon name="chevron-down" />{node.name}</summary>
       <ul>
         {node.document && (
-          <li><a href={softwareUrl(node.document)} aria-current={node.document === current ? 'page' : undefined}>README.md</a></li>
+          <li><a href={softwareUrl(node.document)}>README.md</a></li>
         )}
-        {node.children.map(child => <Astro.self node={child} {current} {expanded} />)}
+        {node.children.map(child => <Astro.self node={child} />)}
       </ul>
     </details>
   ) : (
-    <a href={node.document && softwareUrl(node.document)} aria-current={node.document === current ? 'page' : undefined}>{node.name}</a>
+    <a href={node.document && softwareUrl(node.document)}>{node.name}</a>
   )}
 </li>
