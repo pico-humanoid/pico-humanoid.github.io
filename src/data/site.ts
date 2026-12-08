@@ -46,7 +46,7 @@ export const pages: ContentPage[] = [
     upcoming: [],
     resources: [
       { label: '开发控制台 Windows / Ubuntu 下载', href: `${site.github}/pico-firmware/releases/tag/desktop-v2026.12.08`, description: '开发控制台、日志查看器与实验源码。' },
-      { label: 'PID 模拟电机与 ROS 2 通信协议', href: `${site.github}/pico-firmware/blob/desktop-2026-12-08/docs/pid-sim-ros2-protocol.md`, description: '包含 ROS 2 话题、QoS、TinyFrame 格式与 CRC32、MIT 指令、PID3 扩展帧的逐字段定义及 Ubuntu 配置。' },
+      { label: 'PID 模拟电机与 ROS 2 通信协议', href: '/platform/firmware/docs/pid-sim-ros2-protocol/', description: '包含 ROS 2 话题、QoS、TinyFrame 格式与 CRC32、MIT 指令、PID3 扩展帧的逐字段定义及 Ubuntu 配置。' },
       { label: 'PICO-Firmware', href: `${site.github}/pico-firmware`, description: '嵌入式固件仓库。' },
     ],
   },

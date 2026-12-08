@@ -48,7 +48,7 @@ export const repositoryDocsLoader: Loader = {
       if (new Set(routes.values()).size !== documents.length) {
         throw new Error(`Two Markdown documents from ${source.repository} resolve to the same URL.`);
       }
-      return documents.map(document => ({ source, revision, routes, ...document }));
+      return documents.map(document => ({ source, routes, ...document, revision: document.revision ?? revision }));
     });
 
     store.clear();

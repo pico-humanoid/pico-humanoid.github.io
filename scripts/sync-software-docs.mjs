@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { docSources, isSourceDocument, platformDocsDirectory, requiredSoftwareDocs, snapshotFile } from '../src/data/docs.ts';
+import { docSources, firmwareReleaseDocs, isSourceDocument, platformDocsDirectory, requiredSoftwareDocs, snapshotFile } from '../src/data/docs.ts';
 import { encodePath } from '../src/software/paths.ts';
 
 const args = process.argv.slice(2);
@@ -12,7 +12,11 @@ if (args.length && (args.length !== 2 || args[0] !== '--git-dir')) {
 }
 
 async function download(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+  const token = process.env.PICO_DOCS_GITHUB_TOKEN;
+  const headers = token && new URL(url).hostname === 'api.github.com'
+    ? { Authorization: `Bearer ${token}` }
+    : undefined;
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(25_000) });
   if (!response.ok) throw new Error(`Failed to fetch ${url} (HTTP ${response.status}).`);
   return response;
 }
@@ -57,7 +61,15 @@ function readLocal(gitDir, section) {
   return { revision, documents: paths.map(path => ({ path, markdown: git('show', `${revision}:${path}`) })) };
 }
 
-const sources = await Promise.all(docSources.map(async source => {
+const releasePageRequests = firmwareReleaseDocs.paths.map(async path => ({
+  path,
+  revision: firmwareReleaseDocs.revision,
+  markdown: await (await download(
+    `https://raw.githubusercontent.com/${firmwareReleaseDocs.repository}/${firmwareReleaseDocs.revision}/${encodePath(path)}`,
+  )).text(),
+}));
+
+const [sources, releasePages] = await Promise.all([Promise.all(docSources.map(async source => {
   const gitDir = args.length && (source.section === 'software'
     ? resolve(args[1])
     : resolve(args[1], '..', '..', source.repository.split('/')[1], '.git'));
@@ -66,8 +78,13 @@ const sources = await Promise.all(docSources.map(async source => {
     : await readRemote(source);
   console.log(`Imported ${snapshot.documents.length} documents from ${source.repository}@${snapshot.revision}.`);
   return [source.section, snapshot];
-}));
+})), Promise.all(releasePageRequests)]);
 const snapshot = Object.fromEntries(sources);
+const releasePaths = new Set(releasePages.map(page => page.path));
+snapshot.firmware.documents = [
+  ...snapshot.firmware.documents.filter(document => !releasePaths.has(document.path)),
+  ...releasePages,
+];
 for (const path of requiredSoftwareDocs) {
   if (!snapshot.software.documents.some(document => document.path === path)) {
     throw new Error(`The source commit ${snapshot.software.revision} is missing ${path}.`);

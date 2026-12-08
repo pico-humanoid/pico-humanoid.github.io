@@ -13,9 +13,15 @@ export const docSources = [{ section: 'software', repository, branch }, ...platf
 export type DocSource = (typeof docSources)[number];
 export type DocSection = DocSource['section'];
 
+export const firmwareReleaseDocs = {
+  repository: 'pico-humanoid/pico-firmware',
+  revision: 'f3ee7dd517e707ff0154c1081409d9d85b474ed6',
+  paths: ['docs/desktop-workbench.md', 'docs/pid-sim-ros2-protocol.md'],
+} as const;
+
 export interface DocumentSnapshot {
   revision: string;
-  documents: { path: string; markdown: string }[];
+  documents: { path: string; markdown: string; revision?: string }[];
 }
 
 export type SiteDocumentSnapshot = Record<DocSection, DocumentSnapshot>;
