@@ -42,9 +42,13 @@ export const pages: ContentPage[] = [
   },
   {
     path: '/platform/firmware/', title: '固件设计', section: '平台技术', eyebrow: 'PLATFORM / FIRMWARE',
-    description: '这里将介绍 PICO-Humanoid 的嵌入式固件，以及相关开发与使用方式。',
-    upcoming: ['固件架构概览', '构建、烧录与调试说明'],
-    resources: [{ label: 'PICO-Firmware', href: `${site.github}/pico-firmware`, description: '嵌入式固件仓库。' }],
+    description: 'PICO 开发控制台提供板端 PID 模拟电机实验。Ubuntu 上的 ROS 2 节点经串口桥将指令转换为 TinyFrame，STM32G474 以 200 Hz 执行控制和模拟电机模型，并以 20 Hz 回传反馈。',
+    upcoming: [],
+    resources: [
+      { label: '开发控制台 Windows / Ubuntu 下载', href: `${site.github}/pico-firmware/releases/tag/desktop-v2026.12.08`, description: '开发控制台、日志查看器与实验源码。' },
+      { label: 'PID 模拟电机与 ROS 2 通信协议', href: `${site.github}/pico-firmware/blob/desktop-2026-12-08/docs/pid-sim-ros2-protocol.md`, description: '包含 ROS 2 话题、QoS、TinyFrame 格式与 CRC32、MIT 指令、PID3 扩展帧的逐字段定义及 Ubuntu 配置。' },
+      { label: 'PICO-Firmware', href: `${site.github}/pico-firmware`, description: '嵌入式固件仓库。' },
+    ],
   },
   {
     path: '/research/publications/', title: '相关论文', section: '研究成果', eyebrow: 'RESEARCH / PUBLICATIONS',
